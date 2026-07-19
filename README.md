@@ -73,6 +73,22 @@ profile 的固定字段只有 `protocol` / `endpoint` / `model` / `api_key_env`�
 > Fable 5 上已被移除，发送会返回 400**（不是忽略，是报错）。Sonnet 4.6、
 > Haiku 4.5 及更早的 Claude 模型，以及所有 OpenAI 兼容端点仍然接受。
 
+> ⚠️ **别用推理模型翻译**。开了思考的模型（如 `deepseek-v4-pro`）会把预算花在
+> 思考上：实测翻一句话吐 184 个 `reasoning_content` chunk、只有 8 个是正文；
+> 长文本则思考直接耗尽 `max_tokens`，译文一个字都出不来（gloss 只取正文增量，
+> 不显示思考内容）。要用就在 `params` 里关掉 —— 这类开关都是纯透传，
+> 不需要等插件支持：
+>
+> ```lua
+> params = { max_tokens = 2048, thinking = { type = "disabled" } }
+> ```
+
+### `timeout_ms` 是空闲超时
+
+流式下它的含义是**多久没有收到新内容**，而不是请求总时长 —— 否则长文本会在正常
+吐字的过程中被拦腰砍断（60 行的选区要跑 14 秒，远超默认的 10 秒）。
+非流式（单词模式）没有"中途"，仍按总时长计。
+
 ## 用法
 
 ```vim
