@@ -10,7 +10,7 @@
 最后一次收到的请求体写到 /tmp/gloss_last_request.json，供 params 透传验证。
 """
 import json, sys, time
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 REPLY = "这是一段用来验证跨 chunk 拼接的中文译文" * 12  # ~450 字符
 
@@ -32,6 +32,19 @@ class H(BaseHTTPRequestHandler):
         if path == "/slow":
             time.sleep(5)
             return self.send_json(200, {"choices": [{"message": {"content": "慢"}}]})
+
+        if path == "/stall":
+            # 先正常吐几片，然后挂住不动：测"空闲超时"而不是"总时长超时"
+            self.send_response(200)
+            self.send_header("Content-Type", "text/event-stream")
+            self.end_headers()
+            for ch in "先出几个字再挂住":
+                ev = json.dumps({"choices": [{"delta": {"content": ch}}]}, ensure_ascii=False)
+                self.wfile.write(f"data: {ev}\n\n".encode())
+                self.wfile.flush()
+                time.sleep(0.05)
+            time.sleep(30)
+            return
 
         stream = req.get("stream", False)
         anthro = path.startswith("/anthropic")
@@ -93,4 +106,6 @@ class H(BaseHTTPRequestHandler):
 
 if __name__ == "__main__":
     port = int(sys.argv[1]) if len(sys.argv) > 1 else 8777
-    HTTPServer(("127.0.0.1", port), H).serve_forever()
+    # 必须多线程：/slow 与 /stall 会长时间阻塞，单线程 server 会让后续用例排队,
+    # 表现为"插件超时"，其实是测试夹具自己堵住了
+    ThreadingHTTPServer(("127.0.0.1", port), H).serve_forever()

@@ -263,6 +263,28 @@ T["13 超时"] = function()
   check("明确说超时并带上 timeout_ms", msg:find("超时") ~= nil and msg:find("800") ~= nil, msg)
 end
 
+T["13b 流式超时是空闲超时，不是总时长"] = function()
+  -- 假端点每 50 ms 吐一片、共 8 片（约 400 ms），然后挂住 30 秒。
+  -- timeout_ms 设成 600：若按总时长算，400 ms 的正常输出期就已逼近上限；
+  -- 按空闲算则应在最后一片之后约 600 ms 才失败，且保留已收到的 8 个字。
+  setup({ models = { stall = { protocol = "openai", endpoint = BASE .. "/stall", model = "m",
+    api_key_env = "GLOSS_TEST_KEY", params = {} } }, default_model = "stall", timeout_ms = 600 })
+  with_buf({ "a", "b", "c" })
+  vim.cmd("normal! vG$")
+  local t0 = vim.uv.hrtime()
+  gloss.translate({ mode = "selection" })
+  wait(function()
+    return (win_text() or ""):find("⚠") ~= nil
+  end, 10000)
+  local elapsed = (vim.uv.hrtime() - t0) / 1e6
+  local t = win_text() or ""
+  check("正常吐字期间没被砍（耗时 > 600ms）", elapsed > 600, elapsed)
+  check("最后一片之后才超时（耗时 < 3000ms）", elapsed < 3000, elapsed)
+  check("已收到的内容保留", t:find("先出几个字再挂住") ~= nil, t)
+  check("错误说的是没有新内容", t:find("600 ms 内没有收到新内容") ~= nil, t)
+  ui.close()
+end
+
 T["14 并发：第二次调用取消第一次，只留一个浮窗"] = function()
   setup()
   with_buf({ "hello" })
@@ -349,7 +371,9 @@ end
 
 local names = vim.tbl_keys(T)
 table.sort(names, function(a, b)
-  return tonumber(a:match("^%d+")) < tonumber(b:match("^%d+"))
+  local na, nb = tonumber(a:match("^%d+")), tonumber(b:match("^%d+"))
+  if na ~= nb then return na < nb end
+  return a < b
 end)
 for _, name in ipairs(names) do
   print("\n--- " .. name)
