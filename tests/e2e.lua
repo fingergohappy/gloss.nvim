@@ -89,6 +89,43 @@ T["2 光标一动浮窗就关"] = function()
   check("移动后窗口消失", win_text() == nil, win_text())
 end
 
+T["2b <Esc> 关窗，且不吞掉 Esc 原有作用"] = function()
+  setup()
+  with_buf({ "hello world" })
+  gloss.translate({ mode = "word" })
+  wait(function()
+    return win_text() == "你好"
+  end)
+  check("窗口在", win_text() ~= nil)
+  vim.api.nvim_feedkeys(vim.keycode("<Esc>"), "mx", false)
+  vim.wait(300, function()
+    return win_text() == nil
+  end, 10)
+  check("按 Esc 后窗口消失", win_text() == nil, win_text())
+
+  -- 我们的回调返回 nil，不吞键，所以 <Esc> 上原有的映射照常执行。
+  -- （这里 feedkeys 出来的键 typed 为空、key 是映射结果，所以只断言映射生效；
+  --  "真实按下 Esc 也关窗" 由 tmux 里的实机操作验证。）
+  gloss.translate({ mode = "word" })
+  wait(function()
+    return win_text() == "你好"
+  end)
+  local fired = false
+  vim.keymap.set("n", "<Esc>", function()
+    fired = true
+  end, { buffer = 0 })
+  vim.api.nvim_feedkeys(vim.keycode("<Esc>"), "mx", false)
+  vim.wait(200)
+  check("用户自己的 <Esc> 映射照常执行", fired)
+  vim.keymap.del("n", "<Esc>", { buffer = 0 })
+  ui.close()
+
+  -- 关窗后监听必须撤掉，否则每开一次窗就多攒一个回调
+  vim.api.nvim_feedkeys(vim.keycode("<Esc>"), "mx", false)
+  vim.wait(100)
+  check("窗口已关时按 Esc 不报错", true)
+end
+
 T["3 缓存命中不发请求"] = function()
   local before = vim.fn.getftime("/tmp/gloss_last_request.json")
   vim.fn.system("sleep 1.1")

@@ -3,7 +3,11 @@ local M = {}
 local MAX_WIDTH = 60
 local MAX_HEIGHT = 20
 
+local ESC = vim.keycode("<Esc>")
+local ESC_NS = vim.api.nvim_create_namespace("gloss_dismiss")
+
 local cur = nil ---@type snacks.win|nil
+local cur_au = nil ---@type integer|nil 自动关闭用的 autocmd id
 
 local function display_width(lines)
   local w = 1
@@ -62,13 +66,24 @@ function M.open(title, win_opts)
   state.win = Snacks.win(opts)
   cur = state.win
 
+  -- <Esc> 关窗。用 on_key 而不是挂映射：回调返回 nil 表示不吞掉这个键，所以
+  -- <Esc> 原有的行为（清搜索高亮、退出 visual…）全都照常发生，我们只是搭个便车。
+  -- 挂 buffer-local 映射则会遮蔽用户自己的 <Esc>，还得负责恢复。
+  -- key 与 typed 都要看：typed 是映射展开前按下的键，但它在按键并非直接键入时
+  -- （feedkeys、映射内部产生的 <Esc>）会是空的，只认 typed 会漏掉这些情况。
+  vim.on_key(function(key, typed)
+    if key == ESC or typed == ESC then
+      vim.schedule(M.close) -- on_key 在按键处理途中触发，关窗要挪出去
+    end
+  end, ESC_NS)
+
   -- 延到下一个事件循环再注册：建窗那一刻的 CursorMoved 还没派发完，
   -- 立刻注册会被自己触发、窗口刚出现就消失。
   vim.schedule(function()
     if not state.win:valid() then
       return
     end
-    vim.api.nvim_create_autocmd({ "CursorMoved", "CursorMovedI", "InsertEnter", "BufLeave" }, {
+    cur_au = vim.api.nvim_create_autocmd({ "CursorMoved", "CursorMovedI", "InsertEnter", "BufLeave" }, {
       once = true,
       callback = function()
         M.close()
@@ -105,8 +120,16 @@ function M.append_error(state, msg)
   M.set(state, table.concat(lines, "\n"))
 end
 
---- 关闭当前浮窗。可重复调用；没有窗口时是空操作。
+--- 关闭当前浮窗，并撤掉为它注册的 on_key 监听与 autocmd。
+--- 可重复调用；没有窗口时是空操作。
+--- 撤监听这步不能省：窗口若被 <Esc> 关掉，那个 once 的 autocmd 不会触发、
+--- 会一直挂着，每开一次窗就多攒一个。
 function M.close()
+  vim.on_key(nil, ESC_NS)
+  if cur_au then
+    pcall(vim.api.nvim_del_autocmd, cur_au)
+    cur_au = nil
+  end
   if cur and cur:valid() then
     cur:close()
   end
