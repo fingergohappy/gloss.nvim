@@ -1,10 +1,11 @@
-local cache = require("gloss.cache")
-local client = require("gloss.client")
 local config = require("gloss.config")
-local select_ = require("gloss.select")
-local ui = require("gloss.ui")
 
 local M = {}
+
+--- 翻译并显示。编排逻辑（取词/退 visual/缓存/请求/显示）在 gloss.translate，
+--- 这里只做门面转发——那部分够长，独立成模块（SPEC 9：超 150 行就该拆）。
+--- @param opts table|nil { model?, target?, mode? = "word"|"selection" }
+M.translate = require("gloss.translate")
 
 local function notify(msg, level)
   vim.notify(msg, level or vim.log.levels.ERROR, { title = "gloss" })
@@ -70,66 +71,6 @@ function M.pick_model()
       vim.notify(("gloss: 已切换到 %s"):format(choice), vim.log.levels.INFO, { title = "gloss" })
     end
   end)
-end
-
---- 翻译并显示浮窗。
---- mode 缺省时按当前是否在 visual 模式判断；命令层已经知道答案，应显式传入。
---- 流式只在 selection 模式启用（SPEC 3.5）：单词响应 3~5 个字，流式收益为零。
---- @param opts table|nil { model?, target?, mode? = "word"|"selection" }
-function M.translate(opts)
-  opts = opts or {}
-  local resolved, err = config.resolve(opts)
-  if not resolved then
-    return notify(err)
-  end
-
-  local mode = opts.mode or (vim.fn.mode():match("^[vV\22]") and "selection" or "word")
-  local text = mode == "selection" and select_.selection() or select_.word()
-  if not text or vim.trim(text) == "" then
-    return notify("gloss: 取词: 光标下没有可翻译的文本", vim.log.levels.WARN)
-  end
-
-  local o = config.options
-  local title = ("gloss · %s → %s"):format(resolved.name, resolved.target)
-
-  local hit = o.cache.enabled and cache.get(text, resolved.target, resolved.name)
-  if hit then
-    -- 命中后一次性显示，不重放流式过程（SPEC 3.7）
-    client.cancel()
-    ui.set(ui.open(title, o.win), hit)
-    return
-  end
-
-  local stream = o.stream and mode == "selection"
-  local state = ui.open(title, o.win)
-  ui.set(state, "翻译中…")
-
-  client.request({
-    profile = resolved.profile,
-    system_prompt = config.system_prompt(text, resolved.target, mode),
-    text = text,
-    stream = stream,
-    timeout_ms = o.timeout_ms,
-    on_delta = function(acc)
-      ui.set(state, acc) -- 全量重设，第一片自然顶掉占位符
-    end,
-    on_done = function(result, err2)
-      if err2 then
-        if result then
-          ui.set(state, result)
-          ui.append_error(state, err2)
-        else
-          ui.close()
-          notify(err2)
-        end
-        return
-      end
-      ui.set(state, result)
-      if o.cache.enabled then
-        cache.set(text, resolved.target, resolved.name, result, o.cache.max_entries)
-      end
-    end,
-  })
 end
 
 return M

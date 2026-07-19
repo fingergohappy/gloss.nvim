@@ -60,9 +60,24 @@ require("gloss").setup({
   default_model = "fast",
   target = "Chinese",
   prompt = nil,        -- string 模板（含 {target}）、function，或 nil 用内置默认
-  timeout_ms = 10000,
+  timeout_ms = 10000,  -- 流式下是「空闲超时」：多久没有新内容才算超时，不是总时长
   stream = true,       -- 仅选区模式流式，单词模式始终一次性返回
+  display = "float",   -- "float" 浮窗 | "virtual" 嵌入式虚拟文本（见下）
 })
+```
+
+### 显示方式：浮窗还是虚拟文本
+
+`display = "float"`（默认）弹 Snacks 浮窗。`display = "virtual"` 用嵌入式虚拟文本，
+像 inlay hint 一样不弹窗、不遮挡代码：**单词的译文贴在光标行尾，选区的译文作为
+虚拟行块显示在选区正下方**（流式时向下增长）。移动光标或按 `<Esc>` 即清除。
+
+虚拟文本的高亮默认 link 到 `Comment` / `DiagnosticVirtualTextError`，想改就自己
+覆盖，不必进配置：
+
+```vim
+hi! link GlossVirtualText  DiagnosticHint
+hi! link GlossVirtualError DiagnosticError
 ```
 
 profile 的固定字段只有 `protocol` / `endpoint` / `model` / `api_key_env`。

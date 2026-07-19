@@ -22,6 +22,9 @@ local DEFAULTS = {
   timeout_ms = 10000,
   stream = true,
   cache = { enabled = true, max_entries = 500 },
+  -- "float" = Snacks 浮窗（默认，SPEC 3.4）；"virtual" = 嵌入式虚拟文本
+  -- （inlay hint 风格：单词贴行尾、选区在下方成块，不遮挡代码）
+  display = "float",
   win = {},
 }
 
@@ -51,6 +54,9 @@ local function validate(o)
   if not o.models[o.default_model] then
     error(("gloss: 配置校验: default_model=%q 不在 models 里（可用：%s）"):format(
       tostring(o.default_model), table.concat(vim.tbl_keys(o.models), ", ")))
+  end
+  if o.display ~= "float" and o.display ~= "virtual" then
+    error(("gloss: 配置校验: display=%q 不是 float 或 virtual"):format(tostring(o.display)))
   end
 end
 

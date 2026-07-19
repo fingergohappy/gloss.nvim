@@ -30,6 +30,7 @@ require("gloss").setup({
   },
   default_model = "fast",
   target = "Chinese",
+  display = "virtual",
   timeout_ms = 60000,
 })
 

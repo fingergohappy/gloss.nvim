@@ -126,6 +126,27 @@ T["2b <Esc> 关窗，且不吞掉 Esc 原有作用"] = function()
   check("窗口已关时按 Esc 不报错", true)
 end
 
+T["2c visual 发起翻译后退回 normal"] = function()
+  setup()
+  with_buf({ "line one", "line two", "line three" })
+  -- 带 x 标志同步进入 visual line 并选中三行，之后停在 visual（mode 为 V）
+  vim.api.nvim_feedkeys(vim.keycode("ggVjj"), "nx", false)
+  check("发起前确实在 visual", vim.fn.mode() == "V", vim.fn.mode())
+  gloss.translate({ mode = "selection" })
+  -- init 用不带 x 的 feedkeys 把退出 visual 的 <Esc> 排进 typeahead（真实 <cmd>
+  -- 映射返回后 nvim 会自然 drain 它；headless 下没有那个时机，这里空 feedkeys 加 x
+  -- 强制 drain，等价于真实场景映射结束那一刻）。
+  vim.api.nvim_feedkeys("", "x", false)
+  check("发起后已退回 normal", vim.fn.mode() == "n", vim.fn.mode())
+  wait(function()
+    return win_text() ~= nil and win_text() ~= "翻译中…"
+  end)
+  local req = vim.json.decode(table.concat(vim.fn.readfile("/tmp/gloss_last_request.json")))
+  local sel = req.body.messages[#req.body.messages].content
+  check("选区仍整段送出（退 visual 没影响取词）", select(2, sel:gsub("\n", "")) == 2, sel)
+  ui.close()
+end
+
 T["3 缓存命中不发请求"] = function()
   local before = vim.fn.getftime("/tmp/gloss_last_request.json")
   vim.fn.system("sleep 1.1")

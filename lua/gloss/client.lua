@@ -94,9 +94,7 @@ function M.request(opts)
       raw[#raw + 1] = chunk
       if consume(sse.feed(state, chunk)) then
         vim.schedule(function()
-          if not stale() then
-            opts.on_delta(table.concat(acc))
-          end
+          if not stale() then opts.on_delta(table.concat(acc)) end
         end)
       end
     end
@@ -112,9 +110,7 @@ function M.request(opts)
     vim.schedule(function()
       if stale() then return end
       inflight = nil
-      if opts.stream then
-        consume(sse.flush(state))
-      end
+      if opts.stream then consume(sse.flush(state)) end
       local partial = opts.stream and table.concat(acc) or nil
       if partial == "" then partial = nil end
 

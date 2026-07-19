@@ -44,4 +44,18 @@ function M.selection()
   return vim.trim(table.concat(lines, "\n"))
 end
 
+--- virtual 显示的锚点行（0-indexed）：word 用光标行，selection 用选区最后一行
+--- （译文块铺在它下方）。
+--- **必须在退出 visual 之前调用**——退出后 visual 标记失效、光标可能落到选区首行，
+--- 那时取到的锚点会把译文块画到选区中间。
+function M.anchor_row(mode)
+  if mode ~= "selection" then
+    return vim.fn.line(".") - 1
+  end
+  if vim.fn.mode():match("^[vV\22]") then
+    return math.max(vim.fn.line("v"), vim.fn.line(".")) - 1
+  end
+  return vim.fn.line("'>") - 1
+end
+
 return M
