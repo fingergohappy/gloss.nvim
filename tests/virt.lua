@@ -93,16 +93,24 @@ check("光标移动后 extmark 清除", marks() == nil, marks())
 
 -- === 3. 选区：virt_lines 成块，多行一一对应 ===
 local EXPECT = string.rep("这是一段用来验证跨 chunk 拼接的中文译文", 12)
+
+-- virt 后端会按窗口宽度折行，行数取决于窗口宽，所以只能比内容不能比行数；
+-- 且折在空格处时那个空格会被吃掉，比较前统一去掉所有空白。
+local function squash(lines)
+  return (table.concat(lines or {}):gsub("%s+", ""))
+end
+local EXPECT_SQ = squash({ EXPECT })
 with_buf({ "line one", "line two", "line three" })
 vim.cmd("normal! ggVG")
 gloss.translate({ mode = "selection" })
 wait(function()
   local mm = marks()
-  return mm and mm.lines and table.concat(mm.lines) == EXPECT
+  return mm and mm.lines and squash(mm.lines) == EXPECT_SQ
 end)
 local s = marks()
 check("选区用 virt_lines（不是 eol）", s and s.lines ~= nil and s.eol == nil, s)
-check("虚拟行拼接等于完整译文", s and table.concat(s.lines) == EXPECT, s and #table.concat(s.lines or {}))
+check("虚拟行拼接等于完整译文", s and squash(s.lines) == EXPECT_SQ, s and #table.concat(s.lines or {}))
+check("长译文被折成多行（不是一整条）", s and #s.lines > 1, s and #s.lines)
 check("锚在选区最后一行（第 2 行）", s and s.row == 2, s and s.row)
 -- 等 on_done 把结果写进缓存（最后一片 delta 显示完后 curl 才退出，cache.set 在那之后）
 vim.wait(800, function()
@@ -141,7 +149,7 @@ local before = vim.fn.getftime("/tmp/gloss_last_request.json")
 vim.fn.system("sleep 1.1")
 gloss.translate({ mode = "selection" })
 local hit = marks()
-check("缓存命中同步出 virt_lines", hit and hit.lines and table.concat(hit.lines) == EXPECT, hit)
+check("缓存命中同步出 virt_lines", hit and hit.lines and squash(hit.lines) == EXPECT_SQ, hit)
 check("缓存命中无网络请求", vim.fn.getftime("/tmp/gloss_last_request.json") == before)
 
 -- === 6. 流式中途失败：末尾追加错误虚拟行 ===
