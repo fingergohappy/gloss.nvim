@@ -1,3 +1,15 @@
 *.log
 .luarc.json
 doc/tags
+
+# secrets / local env — never commit keys
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+id_rsa*
+id_ed25519*
+credentials.json
+secrets.yaml
+secrets.yml
