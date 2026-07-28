@@ -1,5 +1,5 @@
--- 显示层调度：按 config.display 选后端（float / virtual），并统一管关窗触发
--- （<Esc> 与光标移动）。两个后端接口一致：open(cfg)/set/append_error/close(state)。
+-- 显示层调度：按 config.display 选后端（float / virtual），并统一管 <Esc> 关闭。
+-- 两个后端接口一致：open(cfg)/set/append_error/close(state)。
 local ESC = vim.keycode("<Esc>")
 local ESC_NS = vim.api.nvim_create_namespace("gloss_dismiss")
 
@@ -10,7 +10,7 @@ local BACKENDS = {
 
 local M = {}
 
-local active, active_be, cur_au = nil, nil, nil
+local active, active_be = nil, nil
 
 local function pick()
   return BACKENDS[require("gloss.config").options.display] or BACKENDS.float
@@ -23,7 +23,6 @@ function M.open(cfg)
   M.close()
   active_be = pick()
   active = active_be.open(cfg)
-  local state = active
 
   -- <Esc> 关窗用 on_key 而不是挂映射：回调返回 nil 不吞键，<Esc> 原有行为
   -- （清搜索高亮、退出 visual…）照常发生。key 与 typed 都看：feedkeys / 映射
@@ -44,19 +43,6 @@ function M.open(cfg)
     end
   end, ESC_NS)
 
-  -- CursorMoved 仍延迟一个事件循环再注册：float 建窗那一刻会派发一次 CursorMoved，
-  -- 立刻注册会被它自触发、窗口刚出现就消失。on_key 没这个问题（建窗不产生按键）。
-  vim.schedule(function()
-    if active ~= state then
-      return -- 期间已被新的一次调用替换，别给旧的挂触发器
-    end
-    cur_au = vim.api.nvim_create_autocmd({ "CursorMoved", "CursorMovedI", "InsertEnter", "BufLeave" }, {
-      once = true,
-      callback = function()
-        M.close()
-      end,
-    })
-  end)
   return active
 end
 
@@ -72,15 +58,10 @@ function M.append_error(state, msg)
   end
 end
 
---- 关闭当前显示，并撤掉为它注册的 on_key 监听与 autocmd。可重复调用。
---- 撤监听不能省：显示若被 <Esc> 关掉，那个 once 的 autocmd 不会触发、会一直挂着，
---- 每开一次就多攒一个。
+--- 关闭当前显示，并撤掉为它注册的 on_key 监听。可重复调用。
+--- 撤监听不能省：否则每开一次显示就会多攒一个 <Esc> 回调。
 function M.close()
   vim.on_key(nil, ESC_NS)
-  if cur_au then
-    pcall(vim.api.nvim_del_autocmd, cur_au)
-    cur_au = nil
-  end
   if active and active_be then
     active_be.close(active)
   end

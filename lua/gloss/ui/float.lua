@@ -35,7 +35,7 @@ local function size_opts(state, title)
   }
 end
 
---- 打开浮窗。关窗触发（<Esc>/光标移动）由 dispatcher 统一管，这里不碰。
+--- 打开浮窗。<Esc> 关窗由 dispatcher 统一管，这里不碰。
 --- enter = false：流式期间窗口绝不能抢焦点，否则用户没法继续编辑（SPEC 7.7）。
 --- @param cfg table { title, win } —— mode/buf/anchor_row 是 virtual 后端才用的，这里忽略
 --- @return table state 传给 set / append_error / close

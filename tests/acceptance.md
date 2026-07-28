@@ -14,7 +14,7 @@
 | 单元 | `nvim -l tests/unit.lua` | 纯函数：SSE 切行、两协议解析/构造、缓存三元组、配置校验（49 项） |
 | 端到端 | `python3 tests/mock_server.py 8777 &` + `nvim --headless -u NONE -l tests/e2e.lua` | 真实 curl + 真实 Snacks 浮窗打假端点：两协议全链路、错误路径、并发、缓存（58 项） |
 | 真实 API | `nvim --headless -u NONE -l tests/live.lua` | 真实 DeepSeek：长文本流式、异步性 |
-| 交互 TUI | `tmux new-session -d -s g -x 100 -y 28 "nvim -u tests/tui_init.lua FILE"` + `capture-pane` | 浮窗的实际渲染：尺寸增长、标题、自动关闭、选择器 |
+| 交互 TUI | `tmux new-session -d -s g -x 100 -y 28 "nvim -u tests/tui_init.lua FILE"` + `capture-pane` | 浮窗的实际渲染：尺寸增长、标题、关闭时机、选择器 |
 
 假端点故意把 SSE **按字节**切在 JSON 内部甚至 UTF-8 序列中间，用来暴露跨 chunk 拼接 bug。
 
@@ -24,8 +24,9 @@
       实际：真实 DeepSeek，`beneficiaryActivationAllowed` 上 `:Gloss` → 1793 ms 后浮窗显示
       "允许受益人激活"。TUI 截屏同一操作显示"受益人激活已允许"。发起瞬间浮窗即出现，
       内容为占位符"翻译中…"。
-- [x] **2. 浮窗自动关闭** — 移动光标 → 消失
-      实际：TUI 里按 `j`，下一帧 capture-pane 中边框和译文全部消失（`grep -c '│'` = 0）。
+- [x] **2. 显示关闭时机** — 移动光标 → 仍保留；按 `<Esc>` → 消失
+      实际：浮窗 e2e 中移动光标并触发 `CursorMoved` 后译文仍为「你好」，
+      随后按 `<Esc>` 窗口消失；虚拟文本专测也确认 extmark 移动后保留、`<Esc>` 后清除。
 - [x] **3. 多行选区** — 选 3 行以上 `:Gloss` → 译文覆盖全部，不是只翻第一行
       实际：TUI 选中 6 行英文 `:'<,'>Gloss`，译文含第 1 句（"静默失败是最糟糕的结果"）
       直到第 6 句（"语言切换后会返回过时结果"），六句都在。e2e 另断言请求体里的

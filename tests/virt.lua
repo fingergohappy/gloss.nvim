@@ -85,11 +85,16 @@ check("没有开浮窗", (function()
   return true
 end)())
 
--- === 2. 光标移动清除 extmark ===
+-- === 2. 光标移动保留 extmark，<Esc> 才清除 ===
 vim.api.nvim_win_set_cursor(0, { 2, 0 })
 vim.cmd("doautocmd CursorMoved")
 vim.wait(50)
-check("光标移动后 extmark 清除", marks() == nil, marks())
+check("光标移动后 extmark 仍在", marks() ~= nil, marks())
+vim.api.nvim_feedkeys(vim.keycode("<Esc>"), "mx", false)
+vim.wait(300, function()
+  return marks() == nil
+end, 10)
+check("按 Esc 后 extmark 清除", marks() == nil, marks())
 
 -- === 3. 选区：virt_lines 成块，多行一一对应 ===
 local EXPECT = string.rep("这是一段用来验证跨 chunk 拼接的中文译文", 12)

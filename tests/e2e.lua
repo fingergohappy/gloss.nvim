@@ -81,12 +81,12 @@ T["1 单词非流式：出译文"] = function()
   check("Authorization 头", req.headers.Authorization == "Bearer sk-mock", req.headers)
 end
 
-T["2 光标一动浮窗就关"] = function()
+T["2 光标移动不关浮窗"] = function()
   check("移动前窗口在", win_text() ~= nil)
   vim.api.nvim_win_set_cursor(0, { 1, 6 })
   vim.cmd("doautocmd CursorMoved")
   vim.wait(50)
-  check("移动后窗口消失", win_text() == nil, win_text())
+  check("移动后窗口仍在", win_text() == "你好", win_text())
 end
 
 T["2b <Esc> 关窗，且不吞掉 Esc 原有作用"] = function()
