@@ -2,9 +2,9 @@
 
 > *gloss* (n.) 释义、注解 — 古籍字里行间写的那种小字注
 
-用 LLM 翻译光标下的单词或选区，结果显示在浮窗里。移动光标即消失。
+用 LLM 翻译光标下的单词或选区，结果显示在浮窗或虚拟文本里。按 `<Esc>` 后消失。
 
-**状态：** 规格已定，实现中。见 [SPEC.md](SPEC.md)。
+**状态：** 已发布（v0.1.0）。规格见 [SPEC.md](SPEC.md)。
 
 ## 为什么不用现成的
 
@@ -23,7 +23,7 @@
 
 ```lua
 {
-  "finger/gloss.nvim",   -- 尚未发布
+  "fingergohappy/gloss.nvim",
   dependencies = { "folke/snacks.nvim" },
   opts = {
     target = "Chinese",
@@ -70,7 +70,7 @@ require("gloss").setup({
 
 `display = "float"`（默认）弹 Snacks 浮窗。`display = "virtual"` 用嵌入式虚拟文本，
 像 inlay hint 一样不弹窗、不遮挡代码：**单词的译文贴在光标行尾，选区的译文作为
-虚拟行块显示在选区正下方**（流式时向下增长）。移动光标或按 `<Esc>` 即清除。
+虚拟行块显示在选区正下方**（流式时向下增长）。移动光标时会保留，按 `<Esc>` 才清除。
 
 虚拟文本的高亮默认 link 到 `Comment` / `DiagnosticVirtualTextError`，想改就自己
 覆盖，不必进配置：
@@ -129,7 +129,7 @@ vim.keymap.set("n", "<leader>tm", function() require("gloss").pick_model() end)
 ## 不做什么
 
 刻意排除的功能，见 [SPEC.md 第 2 节](SPEC.md)：第三种协议、对 `params` 做校验、
-**浮窗内的任何交互**（浮窗是只读展示，移动光标即关）、持久化缓存、
+**浮窗内的任何交互**（浮窗是只读展示，按 `<Esc>` 关闭）、持久化缓存、
 替换缓冲区文本、整文件翻译、单词模式的流式。
 
 ## License
